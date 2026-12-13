@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>پنل مدیریت | کار و دانش</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"><p class="empty">در حال بارگذاری…</p></div>
+<script>
+let D=null,edit=null,dirty=false,msg='';
+const fa=n=>Number(n).toLocaleString('fa-IR');
+function el(t,a={},...k){const e=document.createElement(t);for(const x in a){if(x==='on')for(const y in a.on)e.addEventListener(y,a.on[y]);else if(x==='class')e.className=a[x];else e[x]=a[x]}k.flat().forEach(c=>{if(c!=null&&c!==false&&c!==0)e.append(c)});return e}
+let G={owner:'',repo:'',branch:'main',token:''};
+try{G=Object.assign(G,JSON.parse(localStorage.getItem('kd_gh')||'{}'))}catch(e){}
+const saveG=()=>{try{localStorage.setItem('kd_gh',JSON.stringify(G))}catch(e){}};
+const json=()=>JSON.stringify(D,null,1);
+function download(){const a=el('a',{href:URL.createObjectURL(new Blob([json()],{type:'application/json'})),download:'products.json'});a.click();msg='فایل دانلود شد. آن را در ریپو جایگزین products.json کنید.';render()}
+async function ghSave(){
+  if(!G.owner||!G.repo||!G.token){msg='مالک، نام ریپو و توکن را پر کنید.';render();return}
+  const u=`https://api.github.com/repos/${G.owner}/${G.repo}/contents/products.json`,h={Authorization:'Bearer '+G.token,Accept:'application/vnd.github+json'};
+  try{
+    msg='در حال ذخیره…';render();
+    const r=await fetch(u+'?ref='+G.branch,{headers:h}),sha=r.ok?(await r.json()).sha:undefined;
+    const w=await fetch(u,{method:'PUT',headers:h,body:JSON.stringify({message:'update products',branch:G.branch,sha,content:btoa(unescape(encodeURIComponent(json())))})});
+    if(!w.ok)throw new Error((await w.json()).message);
+    dirty=false;msg='ذخیره شد. تا چند دقیقه دیگر در سایت دیده می‌شود.';
+  }catch(e){msg='خطا: '+e.message}
+  render();
+}
+function img(file,cb,mw){if(!file)return;const i=new Image();i.onload=()=>{const s=Math.min(1,(mw||520)/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.75));render()};i.src=URL.createObjectURL(file)}
+function render(){
+  const e=edit,cs=[...new Set(D.products.map(p=>p.c))],S=(o,k,ph,dir)=>el('input',{placeholder:ph,value:o[k]||'',dir:dir||'rtl',on:{input:x=>{o[k]=x.target.value;if(o===D.shop||o===G){o===G?saveG():dirty=true}}}});
+  document.getElementById('app').replaceChildren(el('div',{class:'w adm'},
+    el('header',{},el('div',{class:'logo'},'پنل مدیریت'),el('a',{class:'btn',href:'index.html'},'مشاهده فروشگاه')),
+    msg&&el('div',{class:'warn'},msg),
+    dirty&&el('div',{class:'warn'},'تغییرات ذخیره‌نشده دارید.'),
+    el('div',{class:'row',style:'border:0;justify-content:flex-start'},el('button',{class:'pri',on:{click:ghSave}},'ذخیره در گیت‌هاب'),el('button',{on:{click:download}},'دانلود products.json')),
+    el('h2',{},'تنظیمات فروشگاه'),
+    el('div',{class:'f'},S(D.shop,'name','نام فروشگاه'),S(D.shop,'tag','شعار'),S(D.shop,'tg','آیدی تلگرام بدون @','ltr'),S(D.shop,'phone','شماره تماس'),S(D.shop,'email','ایمیل','ltr'),S(D.shop,'addr','آدرس'),S(D.shop,'ig','آیدی اینستاگرام (اختیاری)','ltr'),S(D.shop,'offerEnd','پایان پیشنهاد شگفت‌انگیز (مثل 2026-12-30T23:59) — خالی = بدون شمارنده','ltr'),el('label',{},'عکس بنر صفحه اصلی (اختیاری)'),el('input',{type:'file',accept:'image/*',on:{change:x=>img(x.target.files[0],v=>{D.shop.banner=v;dirty=true},1000)}}),D.shop.banner&&el('button',{on:{click:()=>{D.shop.banner='';dirty=true;render()}}},'حذف بنر')),
+    el('h2',{},e?(e.id?'ویرایش محصول':'محصول جدید'):'محصولات'),
+    e?el('div',{class:'f'},S(e,'n','نام محصول'),el('input',{type:'number',placeholder:'قیمت (تومان)',value:e.p||'',on:{input:x=>e.p=+x.target.value}}),S(e,'c','دسته‌بندی'),el('input',{type:'number',placeholder:'قیمت قبل از تخفیف (اختیاری)',value:e.op||'',on:{input:x=>e.op=+x.target.value}}),
+      el('small',{},'دسته‌های موجود: '+cs.join('، ')),
+      el('textarea',{placeholder:'توضیحات',rows:2,value:e.d||'',on:{input:x=>e.d=x.target.value}}),
+      el('input',{type:'file',accept:'image/*',on:{change:x=>img(x.target.files[0],v=>edit.img=v)}}),
+      e.img&&el('img',{src:e.img,style:'max-width:120px;border-radius:10px'}),
+      el('label',{},el('input',{type:'checkbox',checked:!!e.out,style:'width:auto',on:{change:x=>e.out=x.target.checked}}),' ناموجود'),
+      el('div',{class:'row',style:'border:0;justify-content:flex-start'},el('button',{class:'pri',on:{click:()=>{if(!e.n)return;if(!e.id){e.id='p'+Date.now();D.products.push(e)}else D.products[D.products.findIndex(p=>p.id===e.id)]=e;edit=null;dirty=true;render()}}},'ثبت'),el('button',{on:{click:()=>{edit=null;render()}}},'انصراف'))):
+    el('div',{},el('button',{on:{click:()=>{edit={n:'',p:0,c:'',d:'',img:'',out:false};render()}}},'+ افزودن محصول'),
+      D.products.map(p=>el('div',{class:'row'},el('div',{},p.n,el('br'),el('small',{},fa(p.p)+' تومان'+(p.out?' • ناموجود':''))),
+        el('div',{},el('button',{on:{click:()=>{edit={...p};render()}}},'ویرایش'),' ',el('button',{on:{click:()=>{if(p._d){D.products=D.products.filter(x=>x.id!==p.id);dirty=true;render()}else{p._d=1;render();setTimeout(()=>{delete p._d;render()},3000)}}}},p._d?'مطمئنی؟':'حذف'))))),
+    el('h2',{},'اتصال به گیت‌هاب'),
+    el('div',{class:'f'},S(G,'owner','نام کاربری گیت‌هاب','ltr'),S(G,'repo','نام ریپو','ltr'),S(G,'branch','شاخه (main)','ltr'),
+      el('input',{type:'password',placeholder:'توکن (Fine-grained، دسترسی Contents: Read and write)',dir:'ltr',value:G.token,on:{input:x=>{G.token=x.target.value;saveG()}}}),
+      el('small',{},'توکن فقط در مرورگر خودتان ذخیره می‌شود.'))));
+}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+fetch('products.json?t='+Date.now()).then(r=>r.json()).then(j=>{D=j;render()}).catch(()=>{document.getElementById('app').textContent='خطا در بارگذاری products.json'});
+</script>
+</body>
+</html>
